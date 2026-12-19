@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DealHunt Collective · Monad Testnet</title>
+<style>
+  :root{
+    --bg:#0a0d24; --bg2:#121638; --card:#161b44; --card2:#1c2253; --line:#2a3170;
+    --text:#f3f4ff; --muted:#9aa1d6; --purple:#836ef9; --purple2:#a594ff;
+    --green:#2ee6a6; --amber:#ffc35c; --red:#ff6b81; --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);
+    background:radial-gradient(1200px 600px at 80% -10%,#2b1f7a 0%,transparent 60%),
+               radial-gradient(900px 500px at -10% 10%,#16205e 0%,transparent 60%),var(--bg);
+    min-height:100vh;line-height:1.45}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
+  a{color:var(--purple2)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+  /* Uyari bantlari */
+  .banner{display:none;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:14px}
+  .banner.show{display:block}
+  .banner.warn{background:#3a2a0c;border:1px solid #7a5a16;color:#ffe2a6}
+  .banner.err{background:#3b1220;border:1px solid #8a2440;color:#ffc3cf}
+
+  /* Ust bar */
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;
+    background:linear-gradient(135deg,rgba(131,110,249,.18),rgba(22,27,68,.7));border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px 20px}
+  .brand h1{font-size:28px;letter-spacing:-.5px}
+  .brand h1 span{color:var(--purple2)}
+  .brand p{color:var(--muted);font-size:14px;margin-top:2px}
+  .badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+  .b-live{color:var(--purple2);border-color:#5141b8;background:rgba(131,110,249,.14)}
+  .b-live .dot{animation:pulse 1.2s infinite}
+  .b-ok{color:var(--green);border-color:#1e8f6a;background:rgba(46,230,166,.1)}
+  .b-fail{color:var(--red);border-color:#8a2b3d;background:rgba(255,107,129,.1)}
+  .b-idle{color:var(--muted);border-color:var(--line);background:rgba(255,255,255,.03)}
+  @keyframes pulse{50%{opacity:.25}}
+  .timer{display:inline-flex;align-items:baseline;gap:8px;padding:6px 14px;border-radius:999px;background:#0d1132;border:1px solid var(--line)}
+  .timer small{color:var(--muted);font-size:12px;font-weight:600}
+  .timer b{font-size:20px;font-variant-numeric:tabular-nums}
+  .timer.closed b{color:var(--red)}
+  .timer.low b{color:var(--amber)}
+  .walletbox{text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .walletbox .line{font-size:13px;color:var(--muted)}
+  .walletbox .line a,.walletbox .line span.v{color:var(--text)}
+
+  button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;transition:.15s}
+  .btn-primary{background:linear-gradient(135deg,var(--purple),#6a52f0);color:#fff;box-shadow:0 6px 20px rgba(131,110,249,.35)}
+  .btn-primary:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.08)}
+  .btn-ghost{background:#20265e;color:var(--text);border:1px solid var(--line)}
+  .btn-ghost:hover:not(:disabled){background:#283070}
+  .btn-green{background:linear-gradient(135deg,#1fcf93,#14a877);color:#04241a}
+  .btn-amber{background:linear-gradient(135deg,#ffc35c,#f0a530);color:#2b1a00}
+  button:disabled{opacity:.38;cursor:not-allowed;box-shadow:none;transform:none}
+
+  /* Kademe cubugu */
+  .section{margin-top:18px;background:rgba(22,27,68,.75);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .section h2{font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:14px}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .tier{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg2);transition:.3s;position:relative}
+  .tier .t-top{font-size:13px;color:var(--muted);font-weight:700}
+  .tier .t-price{font-size:26px;font-weight:800;margin-top:4px}
+  .tier .t-price small{font-size:14px;color:var(--muted);font-weight:600}
+  .tier .t-sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .tier.active{border-color:var(--purple);background:linear-gradient(160deg,rgba(131,110,249,.28),var(--bg2));
+    box-shadow:0 0 0 1px var(--purple),0 0 28px rgba(131,110,249,.45)}
+  .tier.active .t-top{color:var(--purple2)}
+  .tier.active::after{content:"AKTİF";position:absolute;top:12px;right:12px;font-size:11px;font-weight:800;color:#fff;background:var(--purple);padding:3px 8px;border-radius:999px}
+  .tier.done{opacity:.55}
+  .progress{margin-top:16px;position:relative;height:14px;background:#0d1132;border-radius:999px;border:1px solid var(--line);overflow:hidden}
+  .progress .fill{height:100%;width:0;background:linear-gradient(90deg,#5b46e8,var(--purple2),var(--green));border-radius:999px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .ticks{display:grid;grid-template-columns:repeat(5,1fr);margin-top:6px;font-size:12px;color:var(--muted);text-align:right}
+  .ticks span.hit{color:var(--text);font-weight:700}
+  .ticks span.min{color:var(--amber)}
+
+  /* Bilgi kartlari */
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .card .c-label{font-size:13px;color:var(--muted);font-weight:700}
+  .card .c-value{font-size:36px;font-weight:800;letter-spacing:-1px;margin-top:6px;font-variant-numeric:tabular-nums}
+  .card .c-value small{font-size:16px;color:var(--muted);font-weight:700;letter-spacing:0}
+  .card .c-sub{font-size:13px;color:var(--purple2);margin-top:2px;font-weight:600}
+  .card .c-note{font-size:12px;color:var(--muted);margin-top:6px}
+  .card.hl{border-color:#4e3fc0}
+
+  /* Alt grid */
+  .grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:18px;margin-top:18px}
+  .grid2 .section{margin-top:0}
+  .me-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line);font-size:15px}
+  .me-row:last-child{border-bottom:none}
+  .me-row .k{color:var(--muted)}
+  .me-row .v{font-weight:800;text-align:right}
+  .me-row .v small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+  .owner-badge{display:none;margin-left:6px;font-size:11px;font-weight:800;background:var(--amber);color:#2b1a00;padding:3px 8px;border-radius:999px}
+  .owner-badge.show{display:inline-block}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .act{display:flex;flex-direction:column;gap:5px}
+  .act button{width:100%}
+  .act .why{font-size:12px;color:var(--muted);min-height:16px;padding-left:2px}
+  .act.wide{grid-column:1/-1}
+  .act.wide button{font-size:17px;padding:15px}
+
+  /* Islem durumu */
+  .txbox{margin-top:14px;border-radius:14px;padding:14px 16px;background:#0d1132;border:1px solid var(--line);font-size:14px;min-height:54px;display:flex;gap:12px;align-items:center}
+  .txbox .ico{font-size:20px;width:26px;text-align:center}
+  .txbox.pending{border-color:#5141b8}
+  .txbox.ok{border-color:#1e8f6a;background:rgba(46,230,166,.07)}
+  .txbox.err{border-color:#8a2b3d;background:rgba(255,107,129,.07)}
+  .txbox .speed{font-size:20px;font-weight:800;color:var(--green)}
+  .spin{width:18px;height:18px;border:3px solid #3a3f88;border-top-color:var(--purple2);border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* Tablo */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1px;padding:10px 8px;border-bottom:1px solid var(--line)}
+  td{padding:11px 8px;border-bottom:1px solid #20265a}
+  tr.mine td{background:rgba(131,110,249,.1)}
+  .pill{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .p-wait{background:rgba(255,195,92,.14);color:var(--amber)}
+  .p-done{background:rgba(46,230,166,.14);color:var(--green)}
+  .p-pio{background:rgba(131,110,249,.2);color:var(--purple2);margin-left:6px}
+  .empty{color:var(--muted);text-align:center;padding:22px}
+  .tablewrap{overflow-x:auto}
+
+  .deploy-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+  .deploy-row label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:700}
+  .deploy-row input{font:inherit;font-size:18px;font-weight:800;width:120px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0d1132;color:var(--text)}
+  .deploy .why{font-size:12px;color:var(--muted);margin-top:8px}
+  .deploy-result{margin-top:12px;font-size:14px}
+  .deploy-result .addr{display:block;font-size:16px;font-weight:800;word-break:break-all;margin:6px 0;color:var(--green)}
+  .deploy-result button{padding:8px 12px;font-size:13px;margin-right:8px;margin-top:4px}
+  footer{margin-top:22px;text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+  footer b{color:var(--text)}
+
+  @media (max-width:900px){
+    .cards{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    .walletbox{align-items:flex-start;text-align:left}
+  }
+  @media (max-width:560px){
+    .tiers{grid-template-columns:1fr}
+    .actions{grid-template-columns:1fr}
+    .card .c-value{font-size:30px}
+    .brand h1{font-size:23px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="bnLib" class="banner err">Cüzdan kütüphanesi (ethers.js) yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.</div>
+  <div id="bnWallet" class="banner warn">Tarayıcıda cüzdan eklentisi (MetaMask) bulunamadı. Eklenti yüklü değilse kurun; sayfayı bilgisayarınızdan çift tıklayarak açtıysanız GitHub Pages'e yükleyip internet linkinden açın.</div>
+  <div id="bnConfig" class="banner warn"></div>
+
+  <!-- KONTRATI YUKLE (Remix gerekmez) -->
+  <div class="section deploy" id="deployBox">
+    <h2>Satıcı · Kontratı Yükle <span style="text-transform:none;letter-spacing:0">(Remix gerekmez)</span></h2>
+    <div class="deploy-row">
+      <label>Kampanya süresi (dakika)
+        <input id="inMinutes" type="number" min="1" value="10">
+      </label>
+      <button id="btnDeploy" class="btn-primary">Kontratı Monad Testnet'e Yükle</button>
+      <button id="btnDeployToggle" class="btn-ghost" style="display:none">Gizle</button>
+    </div>
+    <div class="why" id="whyDeploy">Yüklemeyi yapan cüzdan satıcı olur ve bilet alamaz. Sadece Monad Testnet'e yüklenir.</div>
+    <div id="deployResult" class="deploy-result"></div>
+  </div>
+
+  <!-- UST BAR -->
+  <header>
+    <div class="brand">
+      <h1>DealHunt <span>Collective</span></h1>
+      <p>Kalabalık arttıkça ucuzlayan, emanet korumalı grup bilet havuzu</p>
+      <div class="badges">
+        <span id="statusBadge" class="badge b-idle"><span class="dot"></span><span id="statusText">Yükleniyor…</span></span>
+        <span id="timer" class="timer"><small id="timerLabel">Kalan Süre</small><b id="timerValue">--:--</b></span>
+      </div>
+    </div>
+    <div class="walletbox">
+      <button id="btnConnect" class="btn-primary">Cüzdan Bağla</button>
+      <div class="line">Cüzdan: <span class="v mono" id="myAddr">bağlı değil</span></div>
+      <div class="line">Kontrat: <span id="contractLink" class="mono">—</span></div>
+      <div class="line">Ağ: <span class="v" id="netName"></span></div>
+    </div>
+  </header>
+
+  <!-- KADEME CUBUGU -->
+  <div class="section">
+    <h2>Fiyat Kademeleri · kalabalık arttıkça herkes için düşer</h2>
+    <div class="tiers">
+      <div class="tier" id="tier1">
+        <div class="t-top">1–2 Bilet</div>
+        <div class="t-price">100 <small>birim</small></div>
+        <div class="t-sub">0.01 MON</div>
+      </div>
+      <div class="tier" id="tier2">
+        <div class="t-top">3–4 Bilet</div>
+        <div class="t-price">80 <small>birim</small></div>
+        <div class="t-sub">0.008 MON · %20 indirim</div>
+      </div>
+      <div class="tier" id="tier3">
+        <div class="t-top">5 Bilet</div>
+        <div class="t-price">68 <small>birim</small></div>
+        <div class="t-sub">0.0068 MON · %32 indirim + İlk 2'ye +5 Öncü Ödülü</div>
+      </div>
+    </div>
+    <div class="progress"><div class="fill" id="progFill"></div></div>
+    <div class="ticks" id="ticks"><span>1</span><span>2</span><span class="min">3 · hedef</span><span>4</span><span>5 · son</span></div>
+  </div>
+
+  <!-- 4 BUYUK KART -->
+  <div class="cards">
+    <div class="card">
+      <div class="c-label">Satılan Bilet</div>
+      <div class="c-value"><span id="vSold">0</span> <small>/ 5</small></div>
+      <div class="c-sub" id="vSoldSub">Başarı için en az 3</div>
+      <div class="c-note">5. bilette kampanya kendiliğinden kapanır</div>
+    </div>
+    <div class="card">
+      <div class="c-label">Sıradaki Bilet Fiyatı</div>
+      <div class="c-value"><span id="vNext">—</span> <small>birim</small></div>
+      <div class="c-sub" id="vNextMon">— MON</div>
+      <div class="c-note" id="vNextNote">Tam bu tutar gönderilir</div>
+    </div>
+    <div class="card hl">
+      <div class="c-label">İlk 2 Alıcıya İade + Ödül</div>
+      <div class="c-value"><span id="vFirst">0</span> <small>birim</small></div>
+      <div class="c-sub" id="vFirstMon">0.0000 MON</div>
+      <div class="c-note">Kişi başı · bilet #1 ve #2</div>
+    </div>
+    <div class="card hl">
+      <div class="c-label">Satıcı Net Kazancı</div>
+      <div class="c-value"><span id="vSeller">0</span> <small>birim</small></div>
+      <div class="c-sub" id="vSellerMon">0.0000 MON</div>
+      <div class="c-note" id="vSellerNote">3 bilet dolmadan satıcı 0 alır</div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <!-- BENIM CUZDANIM -->
+    <div class="section">
+      <h2>Benim Cüzdanım <span class="owner-badge" id="ownerBadge">Owner / Satıcı hesabı</span></h2>
+      <div class="me-row"><span class="k">Aldığım bilet</span><span class="v" id="meCount">—</span></div>
+      <div class="me-row"><span class="k" id="mePendingLabel">Çekebileceğim tutar</span><span class="v" id="mePending">—</span></div>
+      <div class="me-row"><span class="k">Cüzdan bakiyem</span><span class="v" id="meBal">—</span></div>
+      <div class="me-row"><span class="k">Kasa (kontrat bakiyesi)</span><span class="v" id="meVault">—</span></div>
+    </div>
+
+    <!-- BUTONLAR -->
+    <div class="section">
+      <h2>İşlemler</h2>
+      <div class="actions">
+        <div class="act wide"><button id="btnBuy" class="btn-primary">Bilet Al</button><div class="why" id="whyBuy"></div></div>
+        <div class="act"><button id="btnRebate" class="btn-green">İademi ve Ödülümü Çek</button><div class="why" id="whyRebate"></div></div>
+        <div class="act"><button id="btnRefund" class="btn-amber">Tam İade Al (3 Bilet Dolmazsa)</button><div class="why" id="whyRefund"></div></div>
+        <div class="act"><button id="btnSeller" class="btn-ghost">Satıcı Net Kazancını Çek</button><div class="why" id="whySeller"></div></div>
+        <div class="act"><button id="btnRefresh" class="btn-ghost">Yenile</button><div class="why" id="whyRefresh">Veriler her 8 sn'de kendiliğinden yenilenir</div></div>
+      </div>
+      <div class="txbox" id="txbox"><span class="ico">ℹ️</span><span id="txmsg">İşlem durumu burada görünecek.</span></div>
+    </div>
+  </div>
+
+  <!-- BILET TABLOSU -->
+  <div class="section">
+    <h2>Zincir Üstü Bilet Kayıtları</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Bilet #</th><th>Cüzdan</th><th>Ödenen</th><th>Güncel İade / Ödül</th><th>Durum</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="5" class="empty">Henüz bilet yok</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <b>MVP dürüstlük notu:</b> Bu prototip Monad Testnet üzerinde canlı çalışır. Gerçek TL ödeme geçişi ve bot/kimlik doğrulama katmanı henüz eklenmemiştir.
+  </footer>
+</div>
+
+<!-- ethers.js v6 (ana CDN: jsDelivr, yedek: cdnjs) -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+  if (typeof window.ethers === "undefined") {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"><\/script>');
+  }
+</script>
+
+<script>
+/* =====================================================================
+   CONFIG  —  SADECE BU BLOGU DUZENLEYIN
+   ===================================================================== */
+const CONFIG = {
+  // Remix'te kontrati yukledikten sonra cikan 0x... adresini tirnaklarin icine yapistirin
+  // Bos birakabilirsiniz: sayfadaki "Kontrati Yukle" butonuyla yuklenen adres otomatik kullanilir.
+  CONTRACT_ADDRESS: "BURAYA_KONTRAT_ADRESINI_YAPISTIR",
+
+  NETWORK_NAME: "Monad Testnet",
+
+  // Kaynak: docs.monad.xyz (Add Monad Testnet to Wallet). Chain ID 10143 = 0x279f
+  CHAIN_ID_HEX: "0x279f",
+  RPC_URL: "https://testnet-rpc.monad.xyz",
+  EXPLORER_BASE_URL: "",  // istege bagli: docs.monad.xyz/developer-essentials/testnet sayfasindaki explorer adresi. Bossa linkler gizlenir.
+
+  // DealHuntCollective.sol dosyasinin birebir ABI'si (degistirmeyin)
+  CONTRACT_ABI: [
+    {"inputs":[{"internalType":"uint256","name":"_durationMinutes","type":"uint256"}],"stateMutability":"nonpayable","type":"constructor"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"buyer","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"RebateClaimed","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"buyer","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"RefundClaimed","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"seller","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"SellerWithdrawn","type":"event"},
+    {"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"buyer","type":"address"},{"indexed":false,"internalType":"uint256","name":"ticketNumber","type":"uint256"},{"indexed":false,"internalType":"uint256","name":"paidAmount","type":"uint256"},{"indexed":false,"internalType":"uint256","name":"totalTickets","type":"uint256"}],"name":"TicketBought","type":"event"},
+    {"stateMutability":"payable","type":"fallback"},
+    {"inputs":[],"name":"MAX_TICKETS","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"MIN_TICKETS","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"PIONEER_BONUS","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"PIONEER_COUNT","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"PRICE_TIER_1","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"PRICE_TIER_2","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"PRICE_TIER_3","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"TIER_2_START","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"TIER_3_START","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"UNIT","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"buyTicket","outputs":[],"stateMutability":"payable","type":"function"},
+    {"inputs":[],"name":"claimFullRefund","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[],"name":"claimMyRebate","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"inputs":[],"name":"deadline","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getAllTickets","outputs":[{"components":[{"internalType":"address","name":"buyer","type":"address"},{"internalType":"uint256","name":"ticketNumber","type":"uint256"},{"internalType":"uint256","name":"paidAmount","type":"uint256"},{"internalType":"bool","name":"claimed","type":"bool"}],"internalType":"struct DealHuntCollective.Ticket[]","name":"","type":"tuple[]"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getCampaignSummary","outputs":[{"components":[{"internalType":"uint256","name":"totalTickets","type":"uint256"},{"internalType":"uint256","name":"maxTickets","type":"uint256"},{"internalType":"uint256","name":"deadline","type":"uint256"},{"internalType":"uint256","name":"timeLeft","type":"uint256"},{"internalType":"uint256","name":"nextTicketPrice","type":"uint256"},{"internalType":"uint256","name":"currentTierPrice","type":"uint256"},{"internalType":"uint256","name":"firstBuyerReturn","type":"uint256"},{"internalType":"uint256","name":"sellerNetRevenue","type":"uint256"},{"internalType":"uint256","name":"totalCollected","type":"uint256"},{"internalType":"uint256","name":"contractBalance","type":"uint256"},{"internalType":"bool","name":"ended","type":"bool"},{"internalType":"bool","name":"success","type":"bool"},{"internalType":"bool","name":"sellerWithdrawn","type":"bool"},{"internalType":"address","name":"owner","type":"address"}],"internalType":"struct DealHuntCollective.CampaignSummary","name":"s","type":"tuple"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getCurrentTierPrice","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getFirstBuyerProjectedReturn","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getNextTicketPrice","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"getSellerNetRevenue","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"uint256","name":"index","type":"uint256"}],"name":"getTicketPayout","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"user","type":"address"}],"name":"getUserPendingAmount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"address","name":"user","type":"address"}],"name":"getUserTicketCount","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"isCampaignEnded","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"owner","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"sellerWithdrawn","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[{"internalType":"uint256","name":"","type":"uint256"}],"name":"tickets","outputs":[{"internalType":"address","name":"buyer","type":"address"},{"internalType":"uint256","name":"ticketNumber","type":"uint256"},{"internalType":"uint256","name":"paidAmount","type":"uint256"},{"internalType":"bool","name":"claimed","type":"bool"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"totalCollected","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+    {"inputs":[],"name":"withdrawSellerRevenue","outputs":[],"stateMutability":"nonpayable","type":"function"},
+    {"stateMutability":"payable","type":"receive"}
+  ],
+
+  // Kontratin derlenmis hali ("Kontrati Yukle" butonu icin, degistirmeyin)
+  CONTRACT_BYTECODE: "0x60c06040523480156200001157600080fd5b5060405162001a7b38038062001a7b8339810160408190526200003491620000b0565b60008111620000895760405162461bcd60e51b815260206004820152601a60248201527f5375726520656e20617a20312064616b696b61206f6c6d616c69000000000000604482015260640160405180910390fd5b336080526200009a81603c620000e0565b620000a6904262000100565b60a0525062000116565b600060208284031215620000c357600080fd5b5051919050565b634e487b7160e01b600052601160045260246000fd5b8082028115828204841417620000fa57620000fa620000ca565b92915050565b80820180821115620000fa57620000fa620000ca565b60805160a051611907620001746000396000818161030101528181610d6601528181610d9901526110d701526000818161041c015281816105c9015281816107ad0152818161083001528181610e43015261115b01526119076000f3fe6080604052600436106101c65760003560e01c8063963ef2a2116100f7578063e29eb83611610095578063f96af0ba11610064578063f96af0ba1461057f578063fca846dc14610323578063fdfca32c14610594578063feb1b59b146105a95761022f565b8063e29eb8361461054c578063e2f8bca014610353578063e4880d9614610562578063edca914c146105775761022f565b8063b436a838116100d1578063b436a838146104dd578063b5c5338914610507578063bf10f4031461051c578063dd186b03146105315761022f565b8063963ef2a21461046b5780639d8e2177146104a1578063a00c96d7146104bb5761022f565b80634d221ef9116101645780636ff43f751161013e5780636ff43f75146103d45780637d1f5d30146103ef5780638da5cb5b1461040a57806391512727146104565761022f565b80634d221ef91461035357806350b4471214610368578063558acb9e146103b45761022f565b8063235489cc116101a0578063235489cc146102c157806329dcb0cf146102ef5780633a41c75414610323578063480b5aca146103385761022f565b8063029f39cf1461026a57806303e96fe3146102815780631346c970146102ac5761022f565b3661022f5760405162461bcd60e51b815260206004820152602e60248201527f446f67727564616e207061726120676f6e646572696c656d657a2c206275795460448201526d34b1b5b2ba1035bab63630b734b760911b60648201526084015b60405180910390fd5b60405162461bcd60e51b815260206004820152601060248201526f42696c696e6d6579656e2069736c656d60801b6044820152606401610226565b34801561027657600080fd5b5061027f6105be565b005b34801561028d57600080fd5b5061029661089f565b6040516102a39190611681565b60405180910390f35b3480156102b857600080fd5b5061027f61092e565b3480156102cd57600080fd5b506102e16102dc3660046116f0565b610b60565b6040519081526020016102a3565b3480156102fb57600080fd5b506102e17f000000000000000000000000000000000000000000000000000000000000000081565b34801561032f57600080fd5b506102e1600581565b34801561034457600080fd5b506102e1661c6bf52634000081565b34801561035f57600080fd5b506102e1600381565b34801561037457600080fd5b50610388610383366004611720565b610c37565b604080516001600160a01b039095168552602085019390935291830152151560608201526080016102a3565b3480156103c057600080fd5b506102e16103cf366004611720565b610c7e565b3480156103e057600080fd5b506102e1661828906079000081565b3480156103fb57600080fd5b506102e1662386f26fc1000081565b34801561041657600080fd5b5061043e7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b0390911681526020016102a3565b34801561046257600080fd5b506102e1600281565b34801561047757600080fd5b506102e16104863660046116f0565b6001600160a01b031660009081526003602052604090205490565b3480156104ad57600080fd5b506102e1655af3107a400081565b3480156104c757600080fd5b506104d0610cd7565b6040516102a39190611739565b3480156104e957600080fd5b506000546104f79060ff1681565b60405190151581526020016102a3565b34801561051357600080fd5b5061027f610e6c565b34801561052857600080fd5b506102e16110b0565b34801561053d57600080fd5b506102e16601c6bf5263400081565b34801561055857600080fd5b506102e160015481565b34801561056e57600080fd5b506104f76110c4565b61027f6110fc565b34801561058b57600080fd5b506102e1611524565b3480156105a057600080fd5b506102e1611540565b3480156105b557600080fd5b506102e161155a565b336001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016146106365760405162461bcd60e51b815260206004820152601f60248201527f5361646563652073617469636920286f776e657229207961706162696c6972006044820152606401610226565b60045460ff16156106595760405162461bcd60e51b8152600401610226906117ef565b6004805460ff1916600117905561066e6110c4565b61068a5760405162461bcd60e51b81526004016102269061181b565b600254600311156106ed5760405162461bcd60e51b815260206004820152602760248201527f4b616d70616e79612062617361726973697a2c20736174696369206f64656d656044820152661030b630b6b0bd60c91b6064820152608401610226565b60005460ff16156107405760405162461bcd60e51b815260206004820152601c60248201527f536174696369206b617a616e6369207a6174656e2063656b696c6469000000006044820152606401610226565b600061074a61155a565b9050600081116107935760405162461bcd60e51b815260206004820152601460248201527343656b696c6563656b206b617a616e6320796f6b60601b6044820152606401610226565b6000805460ff191660011781556040516001600160a01b037f0000000000000000000000000000000000000000000000000000000000000000169083908381818185875af1925050503d8060008114610808576040519150601f19603f3d011682016040523d82523d6000602084013e61080d565b606091505b505090508061082e5760405162461bcd60e51b815260040161022690611852565b7f00000000000000000000000000000000000000000000000000000000000000006001600160a01b03167fb787c04cd2cef72d1517f4e2a0d54ce102581bb58886a3d36da5bc085a343b578360405161088991815260200190565b60405180910390a250506004805460ff19169055565b60606002805480602002602001604051908101604052809291908181526020016000905b82821015610925576000848152602090819020604080516080810182526004860290920180546001600160a01b03168352600180820154848601526002820154928401929092526003015460ff161515606083015290835290920191016108c3565b50505050905090565b60045460ff16156109515760405162461bcd60e51b8152600401610226906117ef565b6004805460ff191660011790556109666110c4565b6109825760405162461bcd60e51b81526004016102269061181b565b6002546003116109d45760405162461bcd60e51b815260206004820152601f60248201527f4b616d70616e7961206261736172696c692c2074616d206961646520796f6b006044820152606401610226565b33600090815260036020526040812090805b8254811015610a695760006002848381548110610a0557610a0561187f565b906000526020600020015481548110610a2057610a2061187f565b60009182526020909120600490910201600381015490915060ff16610a605760038101805460ff191660011790556002810154610a5d90846118ab565b92505b506001016109e6565b5060008111610ab35760405162461bcd60e51b815260206004820152601660248201527543656b696c6562696c6563656b206961646520796f6b60501b6044820152606401610226565b604051600090339083908381818185875af1925050503d8060008114610af5576040519150601f19603f3d011682016040523d82523d6000602084013e610afa565b606091505b5050905080610b1b5760405162461bcd60e51b815260040161022690611852565b60405182815233907f358fe4192934d3bf28ae181feda1f4bd08ca67f5e2fad55582cce5eb67304ae9906020015b60405180910390a250506004805460ff1916905550565b6001600160a01b038116600090815260036020819052604082206002549091111582805b8354811015610c2e5760006002858381548110610ba357610ba361187f565b906000526020600020015481548110610bbe57610bbe61187f565b60009182526020909120600490910201600381015490915060ff1615610be45750610c26565b83610bf3578060020154610c18565b610c18858381548110610c0857610c0861187f565b9060005260206000200154611583565b610c2290846118ab565b9250505b600101610b84565b50949350505050565b60028181548110610c4757600080fd5b600091825260209091206004909102018054600182015460028301546003909301546001600160a01b039092169350919060ff1684565b6002546000908210610cc85760405162461bcd60e51b8152602060048201526013602482015272426f796c65206269722062696c657420796f6b60681b6044820152606401610226565b610cd182611583565b92915050565b610d58604051806101c001604052806000815260200160008152602001600081526020016000815260200160008152602001600081526020016000815260200160008152602001600081526020016000815260200160001515815260200160001515815260200160001515815260200160006001600160a01b031681525090565b6002548152600560208201527f000000000000000000000000000000000000000000000000000000000000000060408201819052421015610dc257610dbd427f00000000000000000000000000000000000000000000000000000000000000006118be565b610dc5565b60005b6060820152610dd2611540565b6080820152610ddf6110b0565b60a0820152610dec611524565b60c0820152610df961155a565b60e082015260015461010082015247610120820152610e166110c4565b15156101408201526002546003111561016082015260005460ff1615156101808201526001600160a01b037f0000000000000000000000000000000000000000000000000000000000000000166101a082015290565b60045460ff1615610e8f5760405162461bcd60e51b8152600401610226906117ef565b6004805460ff19166001179055610ea46110c4565b610ec05760405162461bcd60e51b81526004016102269061181b565b60025460031115610f1d5760405162461bcd60e51b815260206004820152602160248201527f4b616d70616e79612062617361726973697a2c2074616d206961646520616c696044820152603760f91b6064820152608401610226565b33600090815260036020526040812090805b8254811015610fc55760006002848381548110610f4e57610f4e61187f565b906000526020600020015481548110610f6957610f6961187f565b60009182526020909120600490910201600381015490915060ff16610fbc5760038101805460ff191660011790558354610faf90859084908110610c0857610c0861187f565b610fb990846118ab565b92505b50600101610f2f565b50600081116110165760405162461bcd60e51b815260206004820181905260248201527f43656b696c6562696c6563656b20696164652076657961206f64756c20796f6b6044820152606401610226565b604051600090339083908381818185875af1925050503d8060008114611058576040519150601f19603f3d011682016040523d82523d6000602084013e61105d565b606091505b505090508061107e5760405162461bcd60e51b815260040161022690611852565b60405182815233907f8ec2a9ed236322c625516e43eab59fcb8145e38ee8d489a28d0aacaeecc298d690602001610b49565b6002546000906110bf90611613565b905090565b60025460009060051115806110bf5750507f000000000000000000000000000000000000000000000000000000000000000042101590565b6111046110c4565b156111515760405162461bcd60e51b815260206004820181905260248201527f4b616d70616e7961206b6170616e64692c2062696c657420616c696e616d617a6044820152606401610226565b6001600160a01b037f00000000000000000000000000000000000000000000000000000000000000001633036111da5760405162461bcd60e51b815260206004820152602860248201527f536174696369206b656e6469206b616d70616e796173696e64616e2062696c656044820152673a1030b630b6b0bd60c11b6064820152608401610226565b33600090815260036020526040902054156112435760405162461bcd60e51b8152602060048201526024808201527f4865722063757a64616e20656e2066617a6c6120312062696c657420616c616260448201526334b634b960e11b6064820152608401610226565b6002546005116112955760405162461bcd60e51b815260206004820152601a60248201527f352062696c65746c696b206b6f6e74656e6a616e20646f6c64750000000000006044820152606401610226565b600061129f611540565b9050803410156113115760405162461bcd60e51b815260206004820152603760248201527f456b73696b20747574617220676f6e64657264696e697a2c2067756e63656c206044820152763134b632ba103334bcb0ba34b7349033b7b73232b934b760491b6064820152608401610226565b803411156113815760405162461bcd60e51b815260206004820152603760248201527f46617a6c6120747574617220676f6e64657264696e697a2c2067756e63656c206044820152763134b632ba103334bcb0ba34b7349033b7b73232b934b760491b6064820152608401610226565b6002546000906113929060016118ab565b6040805160808101825233808252602080830185815234848601908152600060608601818152600280546001808201835582855298517f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5ace600490920291820180546001600160a01b0319166001600160a01b0390921691909117905594517f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5acf86015592517f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5ad0850155517f405787fa12a823e0f2b7631cc41b3ba8828b3321ca811111fa75cd3aa3bb5ad1909301805460ff191693151593909317909255928152600390915292909220915492935090916114ac91906118be565b8154600181810184556000938452602084209091019190915580543492906114d59084906118ab565b9091555050600254604080518381523460208201529081019190915233907f46cdbf90977f71f605a85b7c00f0d4d71f3d811fb25fad2d3ed3d15f0f84a5d79060600160405180910390a25050565b60025460009081036115365750600090565b6110bf6000611583565b6002546000906110bf906115559060016118ab565b611613565b6002546000906003111561156e5750600090565b61157661164f565b6001546110bf91906118be565b600254600090600381101561159b5750600092915050565b6000600284815481106115b0576115b061187f565b9060005260206000209060040201905060006115cb83611613565b82600201546115da91906118be565b9050600583101580156115f257506002826001015411155b1561160b576116086601c6bf52634000826118ab565b90505b949350505050565b60006005821061162b57506618289060790000919050565b600382106116415750661c6bf526340000919050565b50662386f26fc10000919050565b600254600090815b8181101561167c5761166881611583565b61167290846118ab565b9250600101611657565b505090565b602080825282518282018190526000919060409081850190868401855b828110156116e357815180516001600160a01b03168552868101518786015285810151868601526060908101511515908501526080909301929085019060010161169e565b5091979650505050505050565b60006020828403121561170257600080fd5b81356001600160a01b038116811461171957600080fd5b9392505050565b60006020828403121561173257600080fd5b5035919050565b60006101c082019050825182526020830151602083015260408301516040830152606083015160608301526080830151608083015260a083015160a083015260c083015160c083015260e083015160e0830152610100808401518184015250610120808401518184015250610140808401516117b88285018215159052565b505061016083810151151590830152610180808401511515908301526101a0928301516001600160a01b0316929091019190915290565b60208082526012908201527124b9b632b6903232bb30b69032b234bcb7b960711b604082015260600190565b60208082526018908201527f4b616d70616e79612068656e757a206b6170616e6d6164690000000000000000604082015260600190565b6020808252601390820152724f64656d6520676f6e646572696c656d65646960681b604082015260600190565b634e487b7160e01b600052603260045260246000fd5b634e487b7160e01b600052601160045260246000fd5b80820180821115610cd157610cd1611895565b81810381811115610cd157610cd161189556fea2646970667358221220ececc57dab089b9c9b6bc26dd8dd48393ec2ba12b67b60d5423feb2b6d2dc86064736f6c63430008180033"
+};
+/* ===================================================================== */
+
+const UNIT = 10n ** 14n;     // 1 birim = 0.0001 MON
+const MAX_TICKETS = 5;
+const $ = (id) => document.getElementById(id);
+
+const S = {
+  readProvider: null, browserProvider: null, signer: null, account: null,
+  summary: null, syncedAt: 0, timeLeftAtSync: 0, myCount: 0n, myPending: 0n,
+  busy: false, rawSyncUnsupported: false, closeRefreshDone: false, codeChecked: false
+};
+
+/* ---------- Bicimlendirme ---------- */
+const toUnits = (wei) => Number(BigInt(wei) / UNIT);
+const toMon = (wei) => Number(ethers.formatEther(wei)).toFixed(4);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "";
+const explorer = () => (CONFIG.EXPLORER_BASE_URL || "").trim().replace(/\/+$/, "");
+function addrLink(a) {
+  return explorer() ? `<a href="${explorer()}/address/${a}" target="_blank" rel="noopener">${short(a)} ↗</a>` : `<span class="v">${short(a)}</span>`;
+}
+function txLink(h) {
+  return explorer() ? ` · <a href="${explorer()}/tx/${h}" target="_blank" rel="noopener">İşlemi explorer'da gör ↗</a>` : "";
+}
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const p = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+const anim = {};
+function animateNumber(id, to) {
+  const el = $(id), from = anim[id] ?? 0;
+  anim[id] = to;
+  if (from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), dur = 700;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Islem durumu kutusu ---------- */
+function setTx(kind, html) {
+  const box = $("txbox");
+  box.className = "txbox " + (kind || "");
+  const ico = { pending: '<span class="spin"></span>', ok: "✅", err: "⚠️" }[kind] || "ℹ️";
+  box.querySelector(".ico").innerHTML = ico;
+  $("txmsg").innerHTML = html;
+}
+
+/* ---------- Hatalari sade Turkceye cevir ---------- */
+const REVERTS = {
+  "Kampanya kapandi, bilet alinamaz": "Kampanya kapandı, artık bilet alınamaz.",
+  "Satici kendi kampanyasindan bilet alamaz": "Satıcı hesabı kendi kampanyasından bilet alamaz. MetaMask'te başka bir hesaba geçin.",
+  "Her cuzdan en fazla 1 bilet alabilir": "Bu cüzdan zaten bilet aldı. Her cüzdan en fazla 1 bilet alabilir; başka bir hesaba geçin.",
+  "5 biletlik kontenjan doldu": "5 biletlik kontenjan doldu.",
+  "Eksik tutar gonderdiniz, guncel bilet fiyatini gonderin": "Gönderilen tutar eksik. Sayfayı yenileyip tekrar deneyin.",
+  "Fazla tutar gonderdiniz, guncel bilet fiyatini gonderin": "Gönderilen tutar fazla. Sayfayı yenileyip tekrar deneyin.",
+  "Kampanya henuz kapanmadi": "Kampanya henüz kapanmadı. Süre dolunca veya 5 bilet satılınca çekebilirsiniz.",
+  "Kampanya basarisiz, tam iade alin": "Hedef tutmadı; bunun yerine \"Tam İade Al\" butonunu kullanın.",
+  "Kampanya basarili, tam iade yok": "Kampanya başarılı; tam iade yok, \"İademi ve Ödülümü Çek\" butonunu kullanın.",
+  "Cekilebilecek iade veya odul yok": "Bu cüzdanın çekebileceği iade veya ödül yok (zaten çekilmiş ya da 0).",
+  "Cekilebilecek iade yok": "Bu cüzdanın çekebileceği iade yok (zaten çekilmiş ya da bilet yok).",
+  "Sadece satici (owner) yapabilir": "Bu işlemi sadece satıcı (kontratı yükleyen hesap) yapabilir.",
+  "Kampanya basarisiz, satici odeme alamaz": "Hedef tutmadığı için satıcı ödeme alamaz; para alıcılara iade edilir.",
+  "Satici kazanci zaten cekildi": "Satıcı kazancı zaten çekildi.",
+  "Cekilecek kazanc yok": "Çekilecek kazanç yok.",
+  "Islem devam ediyor": "Önceki işlem hâlâ sürüyor, biraz sonra tekrar deneyin."
+};
+function friendlyError(e) {
+  const code = e?.code, inner = e?.info?.error || e?.error || {};
+  const raw = [e?.reason, e?.shortMessage, e?.message, inner?.message, e?.data?.message].filter(Boolean).join(" | ");
+  if (code === "ACTION_REJECTED" || code === 4001 || inner.code === 4001 || /user (rejected|denied)/i.test(raw))
+    return "İşlemi cüzdanda iptal ettiniz. Hiçbir para gönderilmedi.";
+  if (code === "INSUFFICIENT_FUNDS" || /insufficient funds/i.test(raw))
+    return "Cüzdanınızda yeterli test MON yok (bilet tutarı + küçük işlem ücreti gerekir). Faucet'ten test MON alın.";
+  for (const k in REVERTS) if (raw.includes(k)) return REVERTS[k];
+  const m = raw.match(/reverted(?: with reason string)?:?\s*'?([^'|]+)'?/i);
+  if (m && m[1] && !/^(unknown|0x)/i.test(m[1].trim())) return "Kontrat işlemi reddetti: " + m[1].trim();
+  if (/network changed|chain|wrong network|underlying network/i.test(raw) || code === "NETWORK_ERROR")
+    return `Cüzdan yanlış ağda. MetaMask'te "${CONFIG.NETWORK_NAME}" ağını seçip tekrar deneyin.`;
+  if (code === "CALL_EXCEPTION") return "Kontrat işlemi reddetti (şu an koşullar uygun değil). Sayfayı yenileyip durumu kontrol edin.";
+  return "Beklenmeyen bir sorun oluştu: " + (e?.shortMessage || e?.message || String(e)).slice(0, 160);
+}
+
+/* ---------- Ag kontrolu ---------- */
+async function ensureNetwork() {
+  const want = (CONFIG.CHAIN_ID_HEX || "").trim().toLowerCase();
+  if (!want || !window.ethereum) return;
+  const cur = (await window.ethereum.request({ method: "eth_chainId" })).toLowerCase();
+  if (cur === want) return;
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
+  } catch (err) {
+    if ((err.code === 4902 || err?.data?.originalError?.code === 4902) && CONFIG.RPC_URL) {
+      const p = { chainId: want, chainName: CONFIG.NETWORK_NAME, nativeCurrency: { name: "MON", symbol: "MON", decimals: 18 }, rpcUrls: [CONFIG.RPC_URL] };
+      if (explorer()) p.blockExplorerUrls = [explorer()];
+      await window.ethereum.request({ method: "wallet_addEthereumChain", params: [p] });
+    } else {
+      throw Object.assign(new Error("wrong network"), { code: "NETWORK_ERROR" });
+    }
+  }
+  S.browserProvider = new ethers.BrowserProvider(window.ethereum);
+  if (!CONFIG.RPC_URL) S.readProvider = S.browserProvider;
+}
+
+/* ---------- Cuzdan baglama ---------- */
+async function connectWallet(silent) {
+  if (!window.ethereum) { $("bnWallet").classList.add("show"); return; }
+  try {
+    const accs = await window.ethereum.request({ method: silent ? "eth_accounts" : "eth_requestAccounts" });
+    if (!accs || !accs.length) return;
+    if (!silent) await ensureNetwork();
+    S.browserProvider = new ethers.BrowserProvider(window.ethereum);
+    if (!CONFIG.RPC_URL) S.readProvider = S.browserProvider;
+    S.signer = await S.browserProvider.getSigner();
+    S.account = ethers.getAddress(accs[0]);
+    $("myAddr").innerHTML = explorer() ? addrLink(S.account) : short(S.account);
+    $("btnConnect").textContent = "Bağlı ✓";
+    if (!silent) setTx("ok", "Cüzdan bağlandı: " + short(S.account));
+    await refresh();
+  } catch (e) {
+    if (!silent) setTx("err", friendlyError(e));
+  }
+}
+
+/* ---------- Kontrat okuma ---------- */
+function CA() {
+  const q = new URLSearchParams(location.search).get("c");
+  if (q && ethers.isAddress(q)) return q;
+  const cfg = (CONFIG.CONTRACT_ADDRESS || "").trim();
+  if (ethers.isAddress(cfg)) return cfg;
+  try { const ls = localStorage.getItem("dh_contract"); if (ls && ethers.isAddress(ls)) return ls; } catch (_) {}
+  return "";
+}
+function contractConfigured() { return ethers.isAddress(CA()); }
+function readContract() { return new ethers.Contract(CA(), CONFIG.CONTRACT_ABI, S.readProvider); }
+
+async function refresh() {
+  if (!contractConfigured() || !S.readProvider) { render(); return; }
+  try {
+    const c = readContract();
+    if (!S.codeChecked) {
+      const code = await S.readProvider.getCode(CA());
+      if (code === "0x") {
+        showConfig("Bu adreste kontrat bulunamadı. Adresi doğru yapıştırdığınızdan ve cüzdanın " + CONFIG.NETWORK_NAME + " ağında olduğundan emin olun.");
+        return;
+      }
+      S.codeChecked = true; hideConfig();
+    }
+    const [s, tickets] = await Promise.all([c.getCampaignSummary(), c.getAllTickets()]);
+    const payouts = await Promise.all(tickets.map((_, i) => c.getTicketPayout(i)));
+    S.summary = s; S.tickets = tickets; S.payouts = payouts;
+    S.syncedAt = performance.now(); S.timeLeftAtSync = Number(s.timeLeft);
+    if (!s.ended) S.closeRefreshDone = false;
+    if (S.account) {
+      const [cnt, pend, bal] = await Promise.all([c.getUserTicketCount(S.account), c.getUserPendingAmount(S.account), S.readProvider.getBalance(S.account)]);
+      S.myCount = cnt; S.myPending = pend; S.myBal = bal;
+    }
+    render();
+  } catch (e) {
+    console.warn(e);
+    setTx("err", "Kontrattan veri okunamadı. " + friendlyError(e));
+  }
+}
+
+function showConfig(msg) { $("bnConfig").innerHTML = msg; $("bnConfig").classList.add("show"); }
+function hideConfig() { $("bnConfig").classList.remove("show"); }
+
+/* ---------- Ekrani ciz ---------- */
+function render() {
+  $("netName").textContent = CONFIG.NETWORK_NAME;
+  const addr = CA();
+  $("contractLink").innerHTML = contractConfigured() ? addrLink(addr) : "—";
+
+  const s = S.summary;
+  const n = s ? Number(s.totalTickets) : 0;
+  const ended = s ? s.ended : false;
+  const success = s ? s.success : false;
+  const isOwner = !!(s && S.account && S.account.toLowerCase() === s.owner.toLowerCase());
+
+  // Durum rozeti
+  const badge = $("statusBadge"), st = $("statusText");
+  if (!s) { badge.className = "badge b-idle"; st.textContent = contractConfigured() ? "Yükleniyor…" : "Kontrat adresi bekleniyor"; }
+  else if (!ended) { badge.className = "badge b-live"; st.textContent = "Devam Ediyor"; }
+  else if (success) { badge.className = "badge b-ok"; st.textContent = "Kapandı · Başarılı (3+ Doldu)"; }
+  else { badge.className = "badge b-fail"; st.textContent = "Kapandı · Süre Doldu, Hedef Tutmadı (Tam İade)"; }
+
+  // Kademeler + ilerleme
+  const active = n >= 5 ? 3 : n >= 3 ? 2 : 1;
+  [1, 2, 3].forEach((i) => {
+    const el = $("tier" + i);
+    el.classList.toggle("active", !!s && i === active);
+    el.classList.toggle("done", !!s && i < active);
+  });
+  $("progFill").style.width = (n / MAX_TICKETS * 100) + "%";
+  [...$("ticks").children].forEach((sp, i) => sp.classList.toggle("hit", i < n));
+
+  // Kartlar
+  animateNumber("vSold", n);
+  $("vSoldSub").textContent = n >= 3 ? "Hedef tuttu ✓" : `Başarı için en az 3 (${3 - n} kaldı)`;
+  if (s && !ended) {
+    $("vNext").textContent = toUnits(s.nextTicketPrice);
+    $("vNextMon").textContent = toMon(s.nextTicketPrice) + " MON";
+    $("vNextNote").textContent = `Bilet #${n + 1} · tam bu tutar gönderilir`;
+  } else {
+    $("vNext").textContent = "—";
+    $("vNextMon").textContent = s ? "Satış kapandı" : "— MON";
+    $("vNextNote").textContent = s ? "Kampanya bitti, yeni bilet yok" : "Tam bu tutar gönderilir";
+  }
+  const first = s ? s.firstBuyerReturn : 0n;
+  animateNumber("vFirst", toUnits(first));
+  $("vFirstMon").textContent = toMon(first) + " MON";
+  const seller = s ? s.sellerNetRevenue : 0n;
+  animateNumber("vSeller", toUnits(seller));
+  $("vSellerMon").textContent = toMon(seller) + " MON";
+  $("vSellerNote").textContent = s && s.sellerWithdrawn ? "Satıcı kazancını çekti ✓" : (n >= 3 ? "Toplanan − alıcı iadeleri" : "3 bilet dolmadan satıcı 0 alır");
+
+  // Benim cuzdanim
+  $("ownerBadge").classList.toggle("show", isOwner);
+  if (S.account && s) {
+    $("meCount").textContent = String(S.myCount);
+    const lbl = !ended ? (success ? "Şu an kapansa alacağım (tahmini)" : "Hedef tutmazsa tam iadem (tahmini)")
+                       : (success ? "Çekebileceğim iade + ödül (kesin)" : "Çekebileceğim tam iade (kesin)");
+    $("mePendingLabel").textContent = lbl;
+    $("mePending").innerHTML = `${toUnits(S.myPending)} birim<small>${toMon(S.myPending)} MON</small>`;
+    $("meBal").innerHTML = S.myBal !== undefined ? `${Number(ethers.formatEther(S.myBal)).toFixed(4)} MON` : "—";
+  } else {
+    $("meCount").textContent = "—"; $("mePending").textContent = "—"; $("meBal").textContent = "—";
+    $("mePendingLabel").textContent = "Çekebileceğim tutar";
+  }
+  $("meVault").innerHTML = s ? `${toUnits(s.contractBalance)} birim<small>${toMon(s.contractBalance)} MON</small>` : "—";
+
+  // Butonlar ve neden pasif oldugu
+  const why = (id, txt) => { $(id).textContent = txt || ""; };
+  const common = !contractConfigured() ? "Önce CONFIG'e kontrat adresini yazın" : !S.account ? "Önce cüzdan bağlayın" : !s ? "Veriler yükleniyor" : "";
+
+  let r = common || (ended ? "Kampanya kapandı" : isOwner ? "Satıcı kendi kampanyasından bilet alamaz" : S.myCount > 0n ? "Bu cüzdan zaten 1 bilet aldı (başka hesaba geçin)" : "");
+  $("btnBuy").disabled = !!r || S.busy;
+  $("btnBuy").textContent = s && !ended ? `Bilet Al · ${toMon(s.nextTicketPrice)} MON (${toUnits(s.nextTicketPrice)} birim)` : "Bilet Al";
+  why("whyBuy", r || `Bilet #${n + 1} için gönderilecek tutar`);
+
+  r = common || (!ended ? "Kampanya kapanınca açılır" : !success ? "Hedef tutmadı, Tam İade kullanın" : S.myPending === 0n ? "Çekilecek iade/ödül yok" : "");
+  $("btnRebate").disabled = !!r || S.busy; why("whyRebate", r);
+
+  r = common || (!ended ? "Süre dolup 3 bilet tutmazsa açılır" : success ? "Kampanya başarılı, tam iade yok" : S.myPending === 0n ? "Çekilecek iade yok" : "");
+  $("btnRefund").disabled = !!r || S.busy; why("whyRefund", r);
+
+  r = common || (!isOwner ? "Sadece satıcı hesabı" : !ended ? "Kampanya kapanınca açılır" : !success ? "Hedef tutmadı, satıcı ödeme alamaz" : s.sellerWithdrawn ? "Zaten çekildi" : seller === 0n ? "Çekilecek kazanç yok" : "");
+  $("btnSeller").disabled = !!r || S.busy; why("whySeller", r);
+
+  // Tablo
+  const tb = $("tbody");
+  if (!s || !S.tickets || S.tickets.length === 0) {
+    tb.innerHTML = `<tr><td colspan="5" class="empty">Henüz bilet yok</td></tr>`;
+  } else {
+    tb.innerHTML = S.tickets.map((t, i) => {
+      const mine = S.account && t.buyer.toLowerCase() === S.account.toLowerCase();
+      const pay = success ? S.payouts[i] : t.paidAmount;
+      const pio = n >= 5 && Number(t.ticketNumber) <= 2 ? `<span class="pill p-pio">Öncü +5</span>` : "";
+      const payTxt = success ? `+${toUnits(pay)} birim <span style="color:var(--muted)">(${toMon(pay)} MON)</span>`
+                             : `${toUnits(pay)} birim <span style="color:var(--muted)">(tam iade${ended ? "" : " olasılığı"})</span>`;
+      const status = t.claimed ? `<span class="pill p-done">Çekildi</span>` : `<span class="pill p-wait">Bekliyor</span>`;
+      return `<tr class="${mine ? "mine" : ""}"><td><b>#${t.ticketNumber}</b>${pio}</td>
+        <td class="mono">${explorer() ? addrLink(t.buyer) : short(t.buyer)}${mine ? " (siz)" : ""}</td>
+        <td>${toUnits(t.paidAmount)} birim <span style="color:var(--muted)">(${toMon(t.paidAmount)} MON)</span></td>
+        <td>${payTxt}</td><td>${status}</td></tr>`;
+    }).join("");
+  }
+  tick();
+}
+
+/* ---------- Canli geri sayim (her saniye) ---------- */
+function tick() {
+  const s = S.summary, box = $("timer"), val = $("timerValue"), lbl = $("timerLabel");
+  if (!s) { val.textContent = "--:--"; return; }
+  const left = S.timeLeftAtSync - (performance.now() - S.syncedAt) / 1000;
+  const full = Number(s.totalTickets) >= MAX_TICKETS;
+  if (full || s.ended || left <= 0) {
+    box.className = "timer closed"; lbl.textContent = "Kampanya";
+    val.textContent = full ? "Kapandı · 5/5 doldu" : "Kapandı · süre doldu";
+    // Sure yerelde bittiyse ama zincir verisi henuz "acik" diyorsa bir kez yenile
+    if (!s.ended && !S.closeRefreshDone) { S.closeRefreshDone = true; setTimeout(refresh, 1500); }
+    if (!s.ended && !full) {
+      // zincir henuz kapanisi onaylamadi; rozeti yerelde kapat
+      $("statusBadge").className = "badge " + (s.success ? "b-ok" : "b-fail");
+      $("statusText").textContent = s.success ? "Kapandı · Başarılı (3+ Doldu)" : "Kapandı · Süre Doldu, Hedef Tutmadı (Tam İade)";
+    }
+    return;
+  }
+  box.className = "timer" + (left < 60 ? " low" : "");
+  lbl.textContent = "Kalan Süre";
+  val.textContent = fmtTime(left);
+}
+
+/* ---------- Islem gonderme + Monad hiz olcumu ---------- */
+async function waitReceipt(hash) {
+  const p = S.readProvider || S.browserProvider;
+  const start = Date.now();
+  while (Date.now() - start < 120000) {
+    try { const r = await p.getTransactionReceipt(hash); if (r) return r; } catch (_) {}
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  throw new Error("Onay zaman aşımı");
+}
+
+async function trySyncPath(c, fn, overrides) {
+  // eth_sendRawTransactionSync: cuzdan imzali ham islem verebiliyorsa dene; MetaMask genelde vermez -> sessizce standart yola dus
+  if (S.rawSyncUnsupported || !CONFIG.RPC_URL) return null;
+  try {
+    const req = await c[fn].populateTransaction(overrides);
+    const raw = await S.signer.signTransaction(req);
+    const rpc = S.readProvider;
+    const t0 = performance.now();
+    try {
+      const rc = await rpc.send("eth_sendRawTransactionSync", [raw]);
+      return { hash: rc.transactionHash, status: Number(rc.status), secs: (performance.now() - t0) / 1000, sync: true };
+    } catch (_) {
+      const tx = await rpc.broadcastTransaction(raw);
+      const t1 = performance.now();
+      const r = await waitReceipt(tx.hash);
+      return { hash: tx.hash, status: r.status, secs: (performance.now() - t1) / 1000 };
+    }
+  } catch (e) {
+    if (e?.code === "ACTION_REJECTED" || e?.code === 4001) throw e;
+    S.rawSyncUnsupported = true;   // bir daha deneme
+    return null;
+  }
+}
+
+async function sendTx(label, fn, value) {
+  if (!S.signer) { await connectWallet(false); if (!S.signer) return; }
+  S.busy = true; render();
+  try {
+    await ensureNetwork();
+    S.signer = await S.browserProvider.getSigner();
+    const c = new ethers.Contract(CA(), CONFIG.CONTRACT_ABI, S.signer);
+    const overrides = value !== undefined ? { value } : {};
+    // Once kontrata "bu islem gecer mi" diye sor; gecmezse cuzdan acilmadan anlasilir hata goster
+    await c[fn].staticCall(overrides);
+    setTx("pending", `<b>${label}</b> · Cüzdanda onaylayın…`);
+
+    let res = await trySyncPath(c, fn, overrides);
+    if (!res) {
+      const tx = await c[fn](overrides);
+      const t0 = performance.now();
+      setTx("pending", `<b>${label}</b> · Gönderildi, zincir onayı bekleniyor…${txLink(tx.hash)}`);
+      const r = await waitReceipt(tx.hash);
+      res = { hash: tx.hash, status: r.status, secs: (performance.now() - t0) / 1000 };
+    }
+    if (res.status !== 1) { setTx("err", `<b>${label}</b> zincirde reddedildi.${txLink(res.hash)}`); }
+    else setTx("ok", `<b>${label}</b> · İşlem onaylandı: <span class="speed">${res.secs.toFixed(1)} sn</span>${txLink(res.hash)}`);
+  } catch (e) {
+    console.warn(e);
+    setTx("err", friendlyError(e));
+  } finally {
+    S.busy = false;
+    await refresh();
+  }
+}
+
+/* ---------- Kontrati yukle (Remix'siz) ---------- */
+async function deployContract() {
+  const mins = parseInt($("inMinutes").value, 10);
+  if (!(mins > 0)) { setTx("err", "Süre en az 1 dakika olmalı."); return; }
+  if (!S.signer) { await connectWallet(false); if (!S.signer) return; }
+  S.busy = true; $("btnDeploy").disabled = true;
+  try {
+    await ensureNetwork();
+    const net = await S.browserProvider.getNetwork();
+    if ("0x" + net.chainId.toString(16) !== CONFIG.CHAIN_ID_HEX.toLowerCase()) {
+      setTx("err", `Cüzdan Monad Testnet'te değil. MetaMask'te ağı Monad Testnet yapıp tekrar deneyin. (Yanlış ağa para harcamamanız için yükleme durduruldu.)`);
+      return;
+    }
+    S.signer = await S.browserProvider.getSigner();
+    const f = new ethers.ContractFactory(CONFIG.CONTRACT_ABI, CONFIG.CONTRACT_BYTECODE, S.signer);
+    setTx("pending", "<b>Kontrat yükleniyor</b> · MetaMask'te ağın <b>Monad Testnet</b>, ücretin <b>MON</b> olduğunu görüp onaylayın…");
+    const c = await f.deploy(mins);
+    const tx = c.deploymentTransaction();
+    const t0 = performance.now();
+    setTx("pending", "<b>Kontrat yükleniyor</b> · zincir onayı bekleniyor…" + txLink(tx.hash));
+    const r = await waitReceipt(tx.hash);
+    if (r.status !== 1 || !r.contractAddress) { setTx("err", "Yükleme zincirde başarısız oldu." + txLink(tx.hash)); return; }
+    const addr = ethers.getAddress(r.contractAddress);
+    try { localStorage.setItem("dh_contract", addr); } catch (_) {}
+    const url = new URL(location.href); url.searchParams.set("c", addr);
+    history.replaceState(null, "", url.toString());
+    S.codeChecked = false; S.summary = null; anim.vSold = anim.vFirst = anim.vSeller = 0;
+    $("deployResult").innerHTML = `✅ Kontrat yüklendi (${mins} dk). <b>Bu adresi kopyalayıp saklayın</b> (jüriye verilecek):
+      <span class="addr mono" id="newAddr">${addr}</span>
+      <button class="btn-ghost" id="cpAddr">Adresi Kopyala</button>
+      <button class="btn-ghost" id="cpLink">Arkadaşlara Gönderilecek Linki Kopyala</button>`;
+    $("cpAddr").onclick = () => copyText(addr, "Adres kopyalandı");
+    $("cpLink").onclick = () => copyText(url.toString(), "Link kopyalandı. Arkadaşlarınız bu linkten açıp bilet alabilir.");
+    setTx("ok", `<b>Kontrat yüklendi</b> · İşlem onaylandı: <span class="speed">${((performance.now() - t0) / 1000).toFixed(1)} sn</span>${txLink(tx.hash)}`);
+    hideConfig();
+    await refresh();
+  } catch (e) {
+    console.warn(e); setTx("err", friendlyError(e));
+  } finally {
+    S.busy = false; $("btnDeploy").disabled = false; render();
+  }
+}
+async function copyText(t, msg) {
+  try { await navigator.clipboard.writeText(t); setTx("ok", msg); }
+  catch (_) { window.prompt("Kopyalayın (Ctrl+C):", t); }
+}
+$("btnDeploy").onclick = deployContract;
+
+/* ---------- Butonlar ---------- */
+$("btnConnect").onclick = () => connectWallet(false);
+$("btnRefresh").onclick = async () => { setTx("", "Yenileniyor…"); await refresh(); setTx("", "Veriler zincirden yenilendi."); };
+$("btnBuy").onclick = async () => {
+  try {
+    const price = await readContract().getNextTicketPrice();   // en guncel fiyat
+    await sendTx(`Bilet Al (${toUnits(price)} birim)`, "buyTicket", price);
+  } catch (e) { setTx("err", friendlyError(e)); }
+};
+$("btnRebate").onclick = () => sendTx("İade ve Ödül Çek", "claimMyRebate");
+$("btnRefund").onclick = () => sendTx("Tam İade Al", "claimFullRefund");
+$("btnSeller").onclick = () => sendTx("Satıcı Kazancını Çek", "withdrawSellerRevenue");
+
+/* ---------- Baslangic ---------- */
+window.addEventListener("load", async () => {
+  if (typeof window.ethers === "undefined") { $("bnLib").classList.add("show"); return; }
+  if (!window.ethereum) $("bnWallet").classList.add("show");
+  if (!contractConfigured()) showConfig('Henüz kontrat yok. Satıcı cüzdanıyla aşağıdaki <b>"Kontratı Monad Testnet\'e Yükle"</b> butonuna basın.');
+
+  if (CONFIG.RPC_URL) S.readProvider = new ethers.JsonRpcProvider(CONFIG.RPC_URL);
+  if (window.ethereum) {
+    S.browserProvider = new ethers.BrowserProvider(window.ethereum);
+    if (!S.readProvider) S.readProvider = S.browserProvider;
+    window.ethereum.on?.("accountsChanged", () => { S.account = null; S.signer = null; $("btnConnect").textContent = "Cüzdan Bağla"; $("myAddr").textContent = "bağlı değil"; connectWallet(true); });
+    window.ethereum.on?.("chainChanged", () => window.location.reload());
+  }
+  render();
+  await connectWallet(true);   // daha once izin verildiyse sessizce bagla
+  await refresh();
+  setInterval(tick, 1000);
+  setInterval(() => { if (!S.busy) refresh(); }, 8000);
+});
+</script>
+</body>
+</html>
